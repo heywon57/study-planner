@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f7f5">
+<title>Study Planner</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--text:#202124;--muted:#777;--line:#e8e8e4;--accent:#6b62d9;--soft:#efedff}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Apple SD Gothic Neo",sans-serif}
+.app{max-width:760px;margin:auto;padding:20px 16px 100px}
+header{display:flex;justify-content:space-between;align-items:center;margin:8px 0 18px}
+h1{font-size:27px;margin:0 0 5px}.date{color:var(--muted);font-size:14px}
+button{border:0;background:none;font:inherit;color:inherit;cursor:pointer}
+.add{background:var(--text);color:#fff;border-radius:14px;padding:10px 14px;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:14px;box-shadow:0 3px 16px #00000008}
+.total{display:flex;justify-content:space-between;align-items:end}.total strong{font-size:29px}.total span{font-size:13px;color:var(--muted)}
+.row{display:grid;grid-template-columns:92px 1fr 90px 34px;gap:8px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}.pill,.time{background:#f4f4f1;border-radius:10px;padding:9px 8px;font-size:13px}
+.task{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+input,select{width:100%;border:0;outline:0;background:transparent;font:inherit;color:inherit}
+.check{width:27px;height:27px;border-radius:50%;border:1.5px solid #ccc;display:grid;place-items:center}
+.check.done{background:var(--accent);color:#fff;border-color:var(--accent)}.doneText{text-decoration:line-through;color:#999}
+.addrow{width:100%;padding:12px;border-radius:12px;background:var(--soft);color:var(--accent);font-weight:700;margin-top:10px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;background:#ecece8;padding:5px;border-radius:14px;margin-bottom:14px}
+.tabs button{padding:9px;border-radius:10px;color:#777}.tabs button.active{background:#fff;color:var(--text);box-shadow:0 2px 7px #00000010}
+.navdate{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.navdate button{font-size:22px;padding:4px 12px}
+.stats{text-align:center}.stats h2{margin:2px 0 3px}.stats p{margin:0;color:var(--muted);font-size:13px}
+canvas{max-width:270px;margin:15px auto;display:block}.legend{display:grid;grid-template-columns:1fr 1fr;gap:7px;text-align:left}.legend div{display:flex;justify-content:space-between;background:#f6f6f3;padding:8px 10px;border-radius:10px;font-size:13px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:14px}.day{text-align:center;font-size:11px;color:#777}.bar{height:90px;display:flex;align-items:end;justify-content:center}.bar i{display:block;width:15px;background:var(--accent);border-radius:6px 6px 2px 2px;min-height:3px}
+.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.dow{text-align:center;color:#888;font-size:11px;padding:5px}.calday{min-height:58px;border:1px solid var(--line);border-radius:10px;padding:6px;font-size:12px;background:#fff}.calday.today{border:2px solid var(--accent)}.calday small{display:block;color:var(--accent);margin-top:5px}
+.bottom{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(760px,100%);background:#fffdfb;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding:8px 10px calc(8px + env(safe-area-inset-bottom));z-index:5}
+.bottom button{font-size:12px;color:#777;padding:8px}.bottom button.active{color:var(--accent);font-weight:800}
+.hidden{display:none}.empty{color:#999;text-align:center;padding:20px;font-size:13px}
+@media(max-width:500px){.row{grid-template-columns:70px 1fr 76px 30px}.app{padding-left:12px;padding-right:12px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><div><h1>오늘의 공부</h1><div class="date" id="headerDate"></div></div><button class="add" onclick="addTask()">＋ 할 일</button></header>
+
+<section id="planner">
+<div class="card total"><div><span>오늘 총 공부시간</span><br><strong id="todayTotal">0시간 00분</strong></div><span id="doneCount">0개 완료</span></div>
+<div class="card"><div id="taskList"></div><button class="addrow" onclick="addTask()">＋ 공부할 일 추가</button></div>
+</section>
+
+<section id="calendar" class="hidden">
+<div class="card"><h2>캘린더</h2><div class="navdate"><button onclick="changeMonth(-1)">‹</button><strong id="monthTitle"></strong><button onclick="changeMonth(1)">›</button></div><div class="calendar" id="cal"></div></div>
+</section>
+
+<section id="stats" class="hidden">
+<div class="card stats">
+<div class="tabs"><button class="active" onclick="setPeriod('day',this)">일</button><button onclick="setPeriod('week',this)">주</button><button onclick="setPeriod('month',this)">월</button></div>
+<div class="navdate"><button onclick="movePeriod(-1)">‹</button><strong id="periodTitle"></strong><button onclick="movePeriod(1)">›</button></div>
+<h2 id="periodTotal">0시간 00분</h2><p>총 공부시간</p>
+<canvas id="pie" width="270" height="270"></canvas><div class="legend" id="legend"></div>
+<div id="weekBars"></div>
+</div>
+</section>
+</div>
+<nav class="bottom">
+<button class="active" onclick="showPage('planner',this)">📋<br>플래너</button>
+<button onclick="showPage('calendar',this)">📅<br>캘린더</button>
+<button onclick="showPage('stats',this)">📊<br>공부시간</button>
+</nav>
+
+<script>
+const KEY='studyPlannerV1';
+let data=JSON.parse(localStorage.getItem(KEY)||'{}');
+let selectedDate=iso(new Date()), period='day', cursor=new Date();
+
+function iso(d){return d.toISOString().slice(0,10)}
+function save(){localStorage.setItem(KEY,JSON.stringify(data))}
+function tasks(day=selectedDate){return data[day]||[]}
+function ensure(day){if(!data[day])data[day]=[];return data[day]}
+function fmt(sec){sec=Math.max(0,Math.round(sec||0));let h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return h?`${h}시간 ${String(m).padStart(2,'0')}분`:m?`${m}분 ${String(s).padStart(2,'0')}초`:`${s}초`}
+function inputTime(sec){let h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`}
+function parseTime(v){v=v.trim();if(!v)return 0;if(v.includes(':')){let a=v.split(':').map(Number);return (a[a.length-3]||0)*3600+(a[a.length-2]||0)*60+(a[a.length-1]||0)}let h=v.match(/(\d+)\s*시간/),m=v.match(/(\d+)\s*분/),s=v.match(/(\d+)\s*초/);return (h?.[1]*3600||0)+(m?.[1]*60||0)+(s?.[1]*1||0)}
+function labelDate(d){return new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric',weekday:'long'}).format(d)}
+function render(){document.getElementById('headerDate').textContent=labelDate(new Date(selectedDate+'T12:00:00'));let list=tasks();let total=list.reduce((a,x)=>a+x.sec,0);document.getElementById('todayTotal').textContent=fmt(total);document.getElementById('doneCount').textContent=`${list.filter(x=>x.done).length}개 완료`;
+document.getElementById('taskList').innerHTML=list.length?list.map((x,i)=>`<div class="row">
+<select class="pill" onchange="edit(${i},'subject',this.value)">${subjects(x.subject)}</select>
+<input class="task ${x.done?'doneText':''}" value="${esc(x.title)}" placeholder="할 일을 입력" onchange="edit(${i},'title',this.value)">
+<input class="time" value="${inputTime(x.sec)}" placeholder="00:00:00" onchange="editTime(${i},this.value)">
+<button class="check ${x.done?'done':''}" onclick="toggle(${i})">${x.done?'✓':''}</button>
+</div>`).join(''):'<div class="empty">아직 공부할 일이 없어. 아래에서 추가해봐!</div>';
+renderCalendar();renderStats()}
+function subjects(v){let arr=['국어','수학','영어','생윤','사문'];if(v&&!arr.includes(v))arr.push(v);return arr.map(s=>`<option ${s===v?'selected':''}>${s}</option>`).join('')}
+function esc(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function addTask(){let l=ensure(selectedDate);l.push({subject:'국어',title:'',sec:0,done:false});save();render();setTimeout(()=>document.querySelector('.task:last-of-type')?.focus(),30)}
+function edit(i,k,v){ensure(selectedDate)[i][k]=v;save();renderStats()}
+function editTime(i,v){ensure(selectedDate)[i].sec=parseTime(v);save();render()}
+function toggle(i){ensure(selectedDate)[i].done=!ensure(selectedDate)[i].done;save();render()}
+function showPage(id,btn){['planner','calendar','stats'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.querySelectorAll('.bottom button').forEach(x=>x.classList.remove('active'));btn.classList.add('active');if(id==='stats')renderStats()}
+function changeMonth(n){cursor.setMonth(cursor.getMonth()+n);renderCalendar()}
+function renderCalendar(){let y=cursor.getFullYear(),m=cursor.getMonth();document.getElementById('monthTitle').textContent=`${y}년 ${m+1}월`;let first=new Date(y,m,1),last=new Date(y,m+1,0),html=['일','월','화','수','목','금','토'].map(x=>`<div class="dow">${x}</div>`).join('');for(let i=0;i<first.getDay();i++)html+='<div></div>';for(let d=1;d<=last.getDate();d++){let key=iso(new Date(y,m,d)),tot=(data[key]||[]).reduce((a,x)=>a+x.sec,0),today=key===iso(new Date())?'today':'';html+=`<button class="calday ${today}" onclick="pickDay('${key}')">${d}<small>${tot?fmt(tot):''}</small></button>`}document.getElementById('cal').innerHTML=html}
+function pickDay(k){selectedDate=k;cursor=new Date(k+'T12:00:00');showPage('planner',document.querySelector('.bottom button'));render()}
+function setPeriod(p,el){period=p;document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));el.classList.add('active');renderStats()}
+function movePeriod(n){if(period==='day')selectedDate=iso(new Date(new Date(selectedDate+'T12:00:00').getTime()+n*86400000));else if(period==='week')cursor.setDate(cursor.getDate()+n*7);else cursor.setMonth(cursor.getMonth()+n);renderStats()}
+function allForDay(k){return data[k]||[]}
+function rangeKeys(){let out=[];if(period==='day')return [selectedDate];if(period==='week'){let d=new Date(cursor);let dow=d.getDay();d.setDate(d.getDate()-dow);for(let i=0;i<7;i++){out.push(iso(d));d.setDate(d.getDate()+1)}}else{let y=cursor.getFullYear(),m=cursor.getMonth();for(let d=1;d<=new Date(y,m+1,0).getDate();d++)out.push(iso(new Date(y,m,d)))}return out}
+function renderStats(){let keys=rangeKeys(), map={};keys.forEach(k=>allForDay(k).forEach(x=>map[x.subject]=(map[x.subject]||0)+x.sec));let total=Object.values(map).reduce((a,b)=>a+b,0);document.getElementById('periodTotal').textContent=fmt(total);document.getElementById('periodTitle').textContent=period==='day'?labelDate(new Date(selectedDate+'T12:00:00')):period==='week'?`${keys[0].slice(5).replace('-','/')} ~ ${keys[6].slice(5).replace('-','/')}`:`${cursor.getFullYear()}년 ${cursor.getMonth()+1}월`;drawPie(map);document.getElementById('legend').innerHTML=Object.entries(map).sort((a,b)=>b[1]-a[1]).map(([s,v])=>`<div><span>${s}</span><b>${fmt(v)}</b></div>`).join('')||'<div style="grid-column:1/-1;justify-content:center">아직 기록이 없어</div>';if(period==='week'){let vals=keys.map(k=>allForDay(k).reduce((a,x)=>a+x.sec,0)),mx=Math.max(...vals,1);document.getElementById('weekBars').innerHTML='<div class="week">'+vals.map((v,i)=>`<div class="day">${['일','월','화','수','목','금','토'][i]}<div class="bar"><i style="height:${Math.max(3,v/mx*80)}px"></i></div>${Math.round(v/60)}분</div>`).join('')+'</div>'}else document.getElementById('weekBars').innerHTML=''}
+function drawPie(map){let c=document.getElementById('pie'),ctx=c.getContext('2d'),cx=135,cy=135,r=105,entries=Object.entries(map),total=entries.reduce((a,[,v])=>a+v,0);ctx.clearRect(0,0,270,270);if(!total){ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.strokeStyle='#ddd';ctx.lineWidth=35;ctx.stroke();return}let colors=['#6b62d9','#e98a7a','#5fae91','#e0b85b','#6c9fd6','#ad78b5','#8b8b8b'];let a=-Math.PI/2;entries.forEach(([s,v],i)=>{let b=a+v/total*Math.PI*2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,a,b);ctx.closePath();ctx.fillStyle=colors[i%colors.length];ctx.fill();a=b});ctx.beginPath();ctx.arc(cx,cy,62,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.fillStyle='#202124';ctx.textAlign='center';ctx.font='700 17px -apple-system,BlinkMacSystemFont,sans-serif';ctx.fillText(fmt(total).replace('시간 ','h ').replace('분','m'),cx,cy+6)}
+render();
+</script>
+</body>
+</html>
